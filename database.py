@@ -1,24 +1,26 @@
-from sqlalchemy import create_engine
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker, declarative_base
 
-# 1. Подключаемся к SQLite (файл todo.db создастся сам)
-SQLALCHEMY_DATABASE_URL = "sqlite:///./todo.db"
+# Асинхронный движок для SQLite
+SQLALCHEMY_DATABASE_URL = "sqlite+aiosqlite:///./todo.db"
 
-# 2. Создаем движок (engine) — он управляет соединением с БД
-engine = create_engine(
+engine = create_async_engine(
     SQLALCHEMY_DATABASE_URL,
-    connect_args={"check_same_thread": False}  # Нужно для SQLite
+    connect_args={"check_same_thread": False}
 )
 
-# 3. Фабрика сессий (каждая сессия — это один "разговор" с БД)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+# Асинхронная фабрика сессий
+AsyncSessionLocal = sessionmaker(
+    bind=engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+    autocommit=False,
+    autoflush=False,
+)
 
-# 4. Базовый класс для моделей
 Base = declarative_base()
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+# Асинхронная зависимость для FastAPI
+async def get_db():
+    async with AsyncSessionLocal() as session:
+        yield session
